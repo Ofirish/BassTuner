@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="description" content="Visual bass guitar tuner with large high-contrast display">
+  <title>Bass Tuner</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" href="icon-192.png">
+  <style>
+    :root {
+      --bg: #000000;
+      --fg: #ffffff;
+      --muted: #d0d0d0;
+      --panel: #111111;
+      --line: #ffffff;
+      --green: #3dff7a;
+      --yellow: #ffe14a;
+      --red: #ff4d6a;
+      --accent: #7ad7ff;
+      --btn: #1c1c1c;
+      --btn-fg: #ffffff;
+      --shadow: 0 0 0 4px #ffffff;
+      --safe-t: env(safe-area-inset-top, 0px);
+      --safe-b: env(safe-area-inset-bottom, 0px);
+      --safe-l: env(safe-area-inset-left, 0px);
+      --safe-r: env(safe-area-inset-right, 0px);
+    }
+    html[data-theme="light"] {
+      --bg: #ffffff;
+      --fg: #000000;
+      --muted: #222222;
+      --panel: #f2f2f2;
+      --line: #000000;
+      --green: #006b28;
+      --yellow: #7a5b00;
+      --red: #b00020;
+      --accent: #004e7a;
+      --btn: #eeeeee;
+      --btn-fg: #000000;
+      --shadow: 0 0 0 4px #000000;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Segoe UI", "Noto Sans", "Noto Sans Hebrew", Arial, sans-serif;
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
+    }
+    button, select {
+      font: inherit;
+      color: inherit;
+    }
+    .app {
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      gap: 0.35rem;
+      padding: calc(0.35rem + var(--safe-t)) calc(0.45rem + var(--safe-r)) calc(0.35rem + var(--safe-b)) calc(0.45rem + var(--safe-l));
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      min-height: 52px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(1.35rem, 4.4vw, 2.1rem);
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+    }
+    .header-actions {
+      display: flex;
+      gap: 0.35rem;
+    }
+    .icon-btn, .ctrl, .string-btn, .start-btn, .a4-btn {
+      min-width: 48px;
+      min-height: 48px;
+      border: 3px solid var(--line);
+      background: var(--btn);
+      color: var(--btn-fg);
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .icon-btn {
+      font-size: 1.15rem;
+      padding: 0 0.7rem;
+    }
+    .strings {
+      display: flex;
+      gap: 0.35rem;
+      overflow: hidden;
+    }
+    .string-btn {
+      flex: 1 1 0;
+      min-height: 58px;
+      font-size: clamp(1.15rem, 4.2vw, 1.8rem);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      padding: 0.2rem;
+    }
+    .string-btn .st-state {
+      font-size: 0.72em;
+      margin-top: 0.15rem;
+    }
+    .string-btn.locked {
+      box-shadow: var(--shadow);
+      background: var(--accent);
+      color: #000;
+    }
+    html[data-theme="light"] .string-btn.locked { color: #fff; background: #004e7a; }
+    .string-btn.in-tune {
+      border-color: var(--green);
+      color: var(--green);
+    }
+    .string-btn.locked.in-tune { color: #000; }
+    html[data-theme="light"] .string-btn.locked.in-tune { color: #fff; }
+    .stage {
+      min-height: 0;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+      align-items: center;
+      justify-items: center;
+      gap: 0.15rem;
+      overflow: hidden;
+    }
+    .note-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-height: 0;
+    }
+    #noteName {
+      font-size: clamp(3.4rem, 16vw, 7.2rem);
+      font-weight: 900;
+      line-height: 0.9;
+      letter-spacing: -0.03em;
+    }
+    #checkMark {
+      font-size: clamp(2.2rem, 8vw, 3.6rem);
+      color: var(--green);
+      visibility: hidden;
+    }
+    #checkMark.show { visibility: visible; }
+    .gauge-wrap {
+      width: min(100%, 560px);
+      height: 100%;
+      min-height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #gauge {
+      width: 100%;
+      height: 100%;
+      min-height: 110px;
+      max-height: 240px;
+      direction: ltr;
+    }
+    .readouts {
+      display: flex;
+      gap: 1.1rem;
+      align-items: baseline;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    #centsRead, #hzRead {
+      font-size: clamp(1.45rem, 5.4vw, 2.3rem);
+      font-weight: 800;
+    }
+    #hintBox {
+      width: 100%;
+      text-align: center;
+      min-height: 3.4rem;
+    }
+    #hintMain {
+      font-size: clamp(1.35rem, 5vw, 2.15rem);
+      font-weight: 900;
+      line-height: 1.15;
+    }
+    #hintSub {
+      font-size: clamp(1.05rem, 3.8vw, 1.45rem);
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 0.1rem;
+    }
+    #arrow {
+      font-size: clamp(1.8rem, 6vw, 2.6rem);
+      font-weight: 900;
+      line-height: 1;
+    }
+    .level {
+      width: min(100%, 520px);
+      height: 22px;
+      border: 3px solid var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+      background: var(--panel);
+    }
+    #levelFill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.35rem;
+    }
+    .start-btn {
+      grid-column: 1 / -1;
+      min-height: 64px;
+      font-size: clamp(1.5rem, 5.5vw, 2.2rem);
+      background: var(--green);
+      color: #000;
+      border-color: var(--green);
+    }
+    html[data-theme="light"] .start-btn { color: #fff; background: #006b28; }
+    .start-btn.listening {
+      background: var(--red);
+      border-color: var(--red);
+      color: #fff;
+    }
+    .ctrl {
+      min-height: 52px;
+      font-size: clamp(1.05rem, 3.6vw, 1.35rem);
+      padding: 0.25rem 0.5rem;
+    }
+    .a4-row {
+      display: flex;
+      gap: 0.3rem;
+      align-items: stretch;
+    }
+    .a4-btn { flex: 0 0 52px; font-size: 1.6rem; }
+    #a4Label {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid var(--line);
+      border-radius: 12px;
+      font-size: clamp(1.15rem, 4vw, 1.45rem);
+      font-weight: 800;
+      min-height: 52px;
+      white-space: nowrap;
+    }
+    .tune-green { color: var(--green); }
+    .tune-yellow { color: var(--yellow); }
+    .tune-red { color: var(--red); }
+    .in-tune-glow {
+      text-shadow: 0 0 18px var(--green), 0 0 36px var(--green);
+    }
+    .banner, .help, .start-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 20;
+    }
+    html[data-theme="light"] .banner,
+    html[data-theme="light"] .help,
+    html[data-theme="light"] .start-overlay {
+      background: rgba(255,255,255,0.9);
+    }
+    .banner.show, .help.show, .start-overlay.show { display: flex; }
+    .card {
+      width: min(640px, 100%);
+      max-height: 92dvh;
+      overflow: auto;
+      background: var(--bg);
+      color: var(--fg);
+      border: 4px solid var(--line);
+      border-radius: 16px;
+      padding: 1rem;
+    }
+    .card h2 {
+      margin: 0 0 0.6rem;
+      font-size: clamp(1.6rem, 6vw, 2.2rem);
+    }
+    .card p, .card li {
+      font-size: clamp(1.15rem, 4.2vw, 1.5rem);
+      line-height: 1.35;
+      font-weight: 700;
+    }
+    .card ul { padding-inline-start: 1.2rem; margin: 0.4rem 0 0.8rem; }
+    .card .start-btn,
+    .close-btn {
+      width: 100%;
+      min-height: 64px;
+      font-size: clamp(1.45rem, 5vw, 2rem);
+      margin-top: 0.55rem;
+    }
+    #needle {
+      transform-origin: 200px 188px;
+      transition: transform 80ms linear;
+    }
+    @media (orientation: landscape) {
+      .app {
+        grid-template-columns: minmax(0, 1.15fr) minmax(280px, 0.85fr);
+        grid-template-rows: auto auto minmax(0, 1fr);
+        grid-template-areas:
+          "head head"
+          "strings strings"
+          "stage controls";
+      }
+      header { grid-area: head; }
+      .strings { grid-area: strings; }
+      .stage { grid-area: stage; }
+      .controls {
+        grid-area: controls;
+        grid-template-columns: 1fr;
+        align-content: center;
+      }
+      .start-btn { grid-column: auto; min-height: 72px; }
+      #noteName { font-size: clamp(3.2rem, 12vh, 6.4rem); }
+      #gauge { max-height: 210px; }
+    }
+    @media (max-height: 500px) {
+      h1 { font-size: 1.2rem; }
+      header { min-height: 48px; }
+      .string-btn { min-height: 48px; font-size: 1.15rem; }
+      #noteName { font-size: clamp(2.2rem, 12vh, 3.6rem); }
+      #hintBox { min-height: 2.2rem; }
+      #hintMain { font-size: clamp(1.15rem, 4.2vh, 1.6rem); }
+      #hintSub { font-size: 1rem; }
+      .start-btn { min-height: 52px; }
+      .stage { gap: 0.05rem; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      .stage {
+        grid-template-columns: auto 1fr;
+        grid-template-rows: auto minmax(96px, 1fr) auto auto;
+        grid-template-areas:
+          "note readouts"
+          "gauge gauge"
+          "hint hint"
+          "level level";
+        align-items: center;
+      }
+      .note-wrap { grid-area: note; }
+      .gauge-wrap { grid-area: gauge; min-height: 96px; }
+      .readouts { grid-area: readouts; }
+      #hintBox { grid-area: hint; }
+      .level { grid-area: level; }
+      #gauge { min-height: 90px; max-height: 120px; }
+      #centsRead, #hzRead { font-size: 1.25rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <h1 id="title">Bass Tuner</h1>
+      <div class="header-actions">
+        <button class="icon-btn" id="langBtn" type="button" aria-label="Language">עב</button>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Theme">☀</button>
+        <button class="icon-btn" id="helpBtn" type="button" aria-label="Help">?</button>
+      </div>
+    </header>
+    <div class="strings" id="strings" role="group" aria-label="Strings"></div>
+    <section class="stage">
+      <div class="note-wrap">
+        <div id="noteName">—</div>
+        <div id="checkMark" aria-hidden="true">✓</div>
+      </div>
+      <div class="gauge-wrap">
+        <svg id="gauge" viewBox="0 0 400 220" role="img" aria-label="Tuning gauge">
+          <path d="M28 188 A172 172 0 0 1 372 188" fill="none" stroke="currentColor" stroke-width="10"/>
+          <path d="M62 188 A138 138 0 0 1 128 78" fill="none" stroke="#ff4d6a" stroke-width="14"/>
+          <path d="M128 78 A138 138 0 0 1 168 58" fill="none" stroke="#ffe14a" stroke-width="14"/>
+          <path d="M168 58 A138 138 0 0 1 232 58" fill="none" stroke="#3dff7a" stroke-width="14"/>
+          <path d="M232 58 A138 138 0 0 1 272 78" fill="none" stroke="#ffe14a" stroke-width="14"/>
+          <path d="M272 78 A138 138 0 0 1 338 188" fill="none" stroke="#ff4d6a" stroke-width="14"/>
+          <g id="ticks"></g>
+          <line id="needle" x1="200" y1="188" x2="200" y2="48" stroke="currentColor" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="200" cy="188" r="12" fill="currentColor"/>
+          <text x="36" y="214" fill="currentColor" font-size="22" font-weight="800">♭</text>
+          <text x="348" y="214" fill="currentColor" font-size="22" font-weight="800">♯</text>
+        </svg>
+      </div>
+      <div class="readouts">
+        <div id="centsRead">0 ¢</div>
+        <div id="hzRead">— Hz</div>
+      </div>
+      <div id="hintBox">
+        <div id="arrow"></div>
+        <div id="hintMain"></div>
+        <div id="hintSub"></div>
+      </div>
+      <div class="level" aria-label="Input level"><div id="levelFill"></div></div>
+    </section>
+    <div class="controls">
+      <button class="start-btn" id="startBtn" type="button">Start</button>
+      <button class="ctrl" id="tuningBtn" type="button">4-string EADG</button>
+      <div class="a4-row">
+        <button class="a4-btn" id="a4Down" type="button" aria-label="Lower reference pitch">−</button>
+        <div id="a4Label">A4 440</div>
+        <button class="a4-btn" id="a4Up" type="button" aria-label="Raise reference pitch">+</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="start-overlay show" id="startOverlay">
+    <div class="card">
+      <h2 id="overlayTitle">Bass Tuner</h2>
+      <p id="overlayText">Tap Start and allow the microphone. Pluck one string firmly and let it ring.</p>
+      <button class="start-btn" id="overlayStart" type="button">Start</button>
+    </div>
+  </div>
+
+  <div class="banner" id="errorBanner">
+    <div class="card">
+      <h2 id="errorTitle">Microphone</h2>
+      <p id="errorText"></p>
+      <button class="close-btn start-btn" id="errorClose" type="button">OK</button>
+    </div>
+  </div>
+
+  <div class="help" id="helpPanel">
+    <div class="card">
+      <h2 id="helpTitle">Tuning tips</h2>
+      <ul id="helpList"></ul>
+      <button class="close-btn start-btn" id="helpClose" type="button">Close</button>
+    </div>
+  </div>
+
+  <script>
+  /* DETECTOR_START */
+  (function (root, factory) {
+    const api = factory();
+    if (typeof module === "object" && module.exports) {
+      module.exports = api;
+    }
+    root.BassTunerYIN = api;
+  })(typeof globalThis !== "undefined" ? globalThis : this, function () {
+    "use strict";
+
+    function nextPow2(n) {
+      let p = 1;
+      while (p < n) p <<= 1;
+      return p;
+    }
+
+    function fft(re, im, inverse) {
+      const n = re.length;
+      for (let i = 1, j = 0; i < n; i++) {
+        let bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+          const tr = re[i];
+          re[i] = re[j];
+          re[j] = tr;
+          const ti = im[i];
+          im[i] = im[j];
+          im[j] = ti;
+        }
+      }
+      for (let len = 2; len <= n; len <<= 1) {
+        const ang = ((inverse ? 2 : -2) * Math.PI) / len;
+        const wlenRe = Math.cos(ang);
+        const wlenIm = Math.sin(ang);
+        for (let i = 0; i < n; i += len) {
+          let wRe = 1;
+          let wIm = 0;
+          const half = len >> 1;
+          for (let j = 0; j < half; j++) {
+            const uRe = re[i + j];
+            const uIm = im[i + j];
+            const vRe = re[i + j + half] * wRe - im[i + j + half] * wIm;
+            const vIm = re[i + j + half] * wIm + im[i + j + half] * wRe;
+            re[i + j] = uRe + vRe;
+            im[i + j] = uIm + vIm;
+            re[i + j + half] = uRe - vRe;
+            im[i + j + half] = uIm - vIm;
+            const nextWRe = wRe * wlenRe - wIm * wlenIm;
+            wIm = wRe * wlenIm + wIm * wlenRe;
+            wRe = nextWRe;
+          }
+        }
+      }
+      if (inverse) {
+        for (let i = 0; i < n; i++) {
+          re[i] /= n;
+          im[i] /= n;
+        }
+      }
+    }
+
+    function parabolicTau(yin, tau) {
+      if (tau <= 0 || tau >= yin.length - 1) return tau;
+      const s0 = yin[tau - 1];
+      const s1 = yin[tau];
+      const s2 = yin[tau + 1];
+      const denom = s0 - 2 * s1 + s2;
+      if (Math.abs(denom) < 1e-12) return tau;
+      const adj = (s0 - s2) / (2 * denom);
+      if (!isFinite(adj) || Math.abs(adj) > 1) return tau;
+      return tau + adj;
+    }
+
+    function rms(buffer) {
+      let sum = 0;
+      for (let i = 0; i < buffer.length; i++) sum += buffer[i] * buffer[i];
+      return Math.sqrt(sum / buffer.length);
+    }
+
+    function removeDC(buffer) {
+      let mean = 0;
+      for (let i = 0; i < buffer.length; i++) mean += buffer[i];
+      mean /= buffer.length;
+      if (Math.abs(mean) < 1e-8) return buffer;
+      const out = new Float32Array(buffer.length);
+      for (let i = 0; i < buffer.length; i++) out[i] = buffer[i] - mean;
+      return out;
+    }
+
+    function detectPitch(input, sampleRate, options) {
+      const opts = options || {};
+      const threshold = opts.threshold == null ? 0.12 : opts.threshold;
+      const minFreq = opts.minFreq == null ? 27 : opts.minFreq;
+      const maxFreq = opts.maxFreq == null ? 420 : opts.maxFreq;
+      const minRms = opts.minRms == null ? 0.008 : opts.minRms;
+
+      if (!input || input.length < 1024) return null;
+      const buffer = removeDC(input);
+      const level = rms(buffer);
+      if (level < minRms) return { frequency: 0, probability: 0, rms: level, silent: true };
+
+      const bufferSize = buffer.length;
+      const yinSize = bufferSize >> 1;
+      const tauMin = Math.max(2, Math.floor(sampleRate / maxFreq));
+      const tauMax = Math.min(yinSize - 2, Math.ceil(sampleRate / minFreq));
+
+      const fftSize = nextPow2(bufferSize + yinSize);
+      const reA = new Float64Array(fftSize);
+      const imA = new Float64Array(fftSize);
+      const reB = new Float64Array(fftSize);
+      const imB = new Float64Array(fftSize);
+      for (let i = 0; i < yinSize; i++) reA[i] = buffer[i];
+      for (let i = 0; i < bufferSize; i++) reB[i] = buffer[i];
+      fft(reA, imA, false);
+      fft(reB, imB, false);
+      for (let i = 0; i < fftSize; i++) {
+        const r = reA[i] * reB[i] + imA[i] * imB[i];
+        const im = reA[i] * imB[i] - imA[i] * reB[i];
+        reA[i] = r;
+        imA[i] = im;
+      }
+      fft(reA, imA, true);
+
+      let energy0 = 0;
+      for (let i = 0; i < yinSize; i++) energy0 += buffer[i] * buffer[i];
+      const energy = new Float64Array(yinSize);
+      energy[0] = energy0;
+      for (let tau = 1; tau < yinSize; tau++) {
+        energy[tau] = energy[tau - 1] - buffer[tau - 1] * buffer[tau - 1] + buffer[tau - 1 + yinSize] * buffer[tau - 1 + yinSize];
+      }
+
+      const yin = new Float64Array(yinSize);
+      yin[0] = 1;
+      let running = 0;
+      for (let tau = 1; tau < yinSize; tau++) {
+        const acf = reA[tau];
+        let d = energy0 + energy[tau] - 2 * acf;
+        if (d < 0) d = 0;
+        running += d;
+        yin[tau] = running > 0 ? (d * tau) / running : 1;
+      }
+
+      let tau = -1;
+      for (let t = tauMin; t <= tauMax; t++) {
+        if (yin[t] < threshold) {
+          while (t + 1 <= tauMax && yin[t + 1] < yin[t]) t++;
+          tau = t;
+          break;
+        }
+      }
+      if (tau < 0) {
+        let minVal = Infinity;
+        let minTau = -1;
+        for (let t = tauMin; t <= tauMax; t++) {
+          if (yin[t] < minVal) {
+            minVal = yin[t];
+            minTau = t;
+          }
+        }
+        if (minTau < 0 || minVal > 0.45) {
+          return { frequency: 0, probability: 0, rms: level, silent: false };
+        }
+        tau = minTau;
+      }
+
+      tau = correctOctaveUp(yin, tau, tauMin, tauMax, threshold);
+
+      const betterTau = parabolicTau(yin, tau);
+      if (betterTau <= 0) return { frequency: 0, probability: 0, rms: level };
+      const frequency = sampleRate / betterTau;
+      if (frequency < minFreq || frequency > maxFreq) {
+        return { frequency: 0, probability: 0, rms: level };
+      }
+      const probability = Math.max(0, Math.min(1, 1 - yin[tau]));
+      return { frequency, probability, rms: level, silent: false, tau: betterTau };
+    }
+
+    function localMinNear(yin, center, radius, lo, hi) {
+      const start = Math.max(lo, center - radius);
+      const end = Math.min(hi, center + radius);
+      let best = Math.max(lo, Math.min(hi, center));
+      let bestVal = yin[best];
+      for (let t = start; t <= end; t++) {
+        if (yin[t] < bestVal) {
+          bestVal = yin[t];
+          best = t;
+        }
+      }
+      return { tau: best, value: bestVal };
+    }
+
+    function correctOctaveUp(yin, tau, tauMin, tauMax, threshold) {
+      const doubled = tau * 2;
+      if (doubled > tauMax) return tau;
+      const radius = Math.max(3, Math.round(tau * 0.06));
+      const cand = localMinNear(yin, doubled, radius, tauMin, tauMax);
+      const half = localMinNear(yin, tau, Math.max(2, Math.round(tau * 0.04)), tauMin, tauMax);
+      if (cand.value < threshold && cand.value + 0.03 < half.value) {
+        return cand.tau;
+      }
+      return tau;
+    }
+
+    function centsOff(freq, target) {
+      return 1200 * Math.log2(freq / target);
+    }
+
+    function midiToFreq(midi, a4) {
+      return a4 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    function freqToMidi(freq, a4) {
+      return 69 + 12 * Math.log2(freq / a4);
+    }
+
+    const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+    function noteFromMidi(midi) {
+      const rounded = Math.round(midi);
+      const name = NOTE_NAMES[((rounded % 12) + 12) % 12];
+      const octave = Math.floor(rounded / 12) - 1;
+      return { name, octave, midi: rounded, label: name + octave };
+    }
+
+    function createSmoother() {
+      const history = [];
+      let ema = 0;
+      let last = 0;
+      return {
+        reset() {
+          history.length = 0;
+          ema = 0;
+          last = 0;
+        },
+        push(freq) {
+          if (!freq) {
+            if (history.length) history.shift();
+            if (!history.length) {
+              ema = 0;
+              last = 0;
+              return 0;
+            }
+          } else {
+            if (last && Math.abs(centsOff(freq, last)) > 80) {
+              history.length = 0;
+              ema = 0;
+            }
+            history.push(freq);
+            if (history.length > 5) history.shift();
+          }
+          if (!history.length) return 0;
+          const sorted = history.slice().sort((a, b) => a - b);
+          const median = sorted[(sorted.length / 2) | 0];
+          if (!ema) ema = median;
+          else ema = ema * 0.65 + median * 0.35;
+          last = ema;
+          return ema;
+        },
+      };
+    }
+
+    return {
+      detectPitch,
+      rms,
+      centsOff,
+      midiToFreq,
+      freqToMidi,
+      noteFromMidi,
+      createSmoother,
+      NOTE_NAMES,
+    };
+  });
+  /* DETECTOR_END */
+  </script>
+  <script>
+  (function () {
+    "use strict";
+
+    const YIN = window.BassTunerYIN;
+    const STORE = {
+      lang: "bassTuner.lang",
+      theme: "bassTuner.theme",
+      tuning: "bassTuner.tuning",
+      a4: "bassTuner.a4",
+    };
+
+    const I18N = {
+      en: {
+        title: "Bass Tuner",
+        start: "Start",
+        stop: "Stop",
+        overlayText: "Tap Start and allow the microphone. Pluck one string firmly and let it ring.",
+        help: "Tuning tips",
+        close: "Close",
+        ok: "OK",
+        a4: "A4",
+        auto: "Auto",
+        chromatic: "Chromatic",
+        micDenied: "Microphone permission was denied. Allow the mic in Chrome settings, then tap Start again.",
+        micMissing: "No microphone was found. Connect or enable a microphone, then tap Start again.",
+        micError: "The microphone could not be started. Check Chrome permissions and try again.",
+        pluck: "Pluck one string firmly and let it ring",
+        mute: "Mute the other strings",
+        tighten: "Tighten (tune up)",
+        loosen: "Loosen (tune down)",
+        inTune: "In tune",
+        little: "a little",
+        lot: "a lot",
+        octave: "This looks an octave off. Play the open string, or use the 12th-fret harmonic.",
+        listening: "Listening…",
+        helpItems: [
+          "Use harmonics at the 12th fret for a clearer pitch.",
+          "Tune up to the note rather than down onto it.",
+          "Retune after new strings stretch.",
+          "Mute the other strings and pluck only the one you are tuning.",
+        ],
+        tunings: {
+          standard4: "4-string EADG",
+          standard5: "5-string BEADG",
+          standard6: "6-string BEADGC",
+          dropD: "Drop D",
+          dStandard: "D standard",
+          halfDown: "Half-step down",
+          chromatic: "Chromatic",
+        },
+      },
+      he: {
+        title: "מכוון בס",
+        start: "התחל",
+        stop: "עצור",
+        overlayText: "לחצו התחל ואשרו את המיקרופון. פרטו מיתר אחד בחוזקה ותנו לו להדהד.",
+        help: "טיפים לכיוון",
+        close: "סגור",
+        ok: "אישור",
+        a4: "לה",
+        auto: "אוטו",
+        chromatic: "כרומטי",
+        micDenied: "הגישה למיקרופון נדחתה. אשרו את המיקרופון בהגדרות כרום ואז לחצו התחל שוב.",
+        micMissing: "לא נמצא מיקרופון. חברו או הפעילו מיקרופון ואז לחצו התחל שוב.",
+        micError: "לא ניתן להפעיל את המיקרופון. בדקו את הרשאות כרום ונסו שוב.",
+        pluck: "פרטו מיתר אחד בחוזקה ותנו לו להדהד",
+        mute: "השתיקו את שאר המיתרים",
+        tighten: "הדקו (כוונו למעלה)",
+        loosen: "שחררו (כוונו למטה)",
+        inTune: "מכוון",
+        little: "קצת",
+        lot: "הרבה",
+        octave: "נראה שהזיהוי באוקטבה שגויה. נגנו מיתר פתוח, או השתמשו בהרמוניה בשריג ה-12.",
+        listening: "מאזין…",
+        helpItems: [
+          "השתמשו בהרמוניות בשריג ה-12 לקבלת גובה צליל ברור יותר.",
+          "כוונו למעלה אל התו, ולא למטה אליו.",
+          "כוונו מחדש אחרי שמיתרים חדשים נמתחים.",
+          "השתיקו את שאר המיתרים ופרטו רק את המיתר שמכוונים.",
+        ],
+        tunings: {
+          standard4: "4 מיתרים מי לה רה סול",
+          standard5: "5 מיתרים סי מי לה רה סול",
+          standard6: "6 מיתרים סי מי לה רה סול דו",
+          dropD: "דרופ רה",
+          dStandard: "רה סטנדרטי",
+          halfDown: "חצי טון למטה",
+          chromatic: "כרומטי",
+        },
+      },
+    };
+
+    const TUNINGS = {
+      standard4: [
+        { midi: 28, label: "E1" },
+        { midi: 33, label: "A1" },
+        { midi: 38, label: "D2" },
+        { midi: 43, label: "G2" },
+      ],
+      standard5: [
+        { midi: 23, label: "B0" },
+        { midi: 28, label: "E1" },
+        { midi: 33, label: "A1" },
+        { midi: 38, label: "D2" },
+        { midi: 43, label: "G2" },
+      ],
+      standard6: [
+        { midi: 23, label: "B0" },
+        { midi: 28, label: "E1" },
+        { midi: 33, label: "A1" },
+        { midi: 38, label: "D2" },
+        { midi: 43, label: "G2" },
+        { midi: 48, label: "C3" },
+      ],
+      dropD: [
+        { midi: 26, label: "D1" },
+        { midi: 33, label: "A1" },
+        { midi: 38, label: "D2" },
+        { midi: 43, label: "G2" },
+      ],
+      dStandard: [
+        { midi: 26, label: "D1" },
+        { midi: 31, label: "G1" },
+        { midi: 36, label: "C2" },
+        { midi: 41, label: "F2" },
+      ],
+      halfDown: [
+        { midi: 27, label: "E♭1" },
+        { midi: 32, label: "A♭1" },
+        { midi: 37, label: "D♭2" },
+        { midi: 42, label: "G♭2" },
+      ],
+      chromatic: [],
+    };
+    const TUNING_ORDER = ["standard4", "standard5", "standard6", "dropD", "dStandard", "halfDown", "chromatic"];
+
+    const els = {
+      title: document.getElementById("title"),
+      langBtn: document.getElementById("langBtn"),
+      themeBtn: document.getElementById("themeBtn"),
+      helpBtn: document.getElementById("helpBtn"),
+      strings: document.getElementById("strings"),
+      noteName: document.getElementById("noteName"),
+      checkMark: document.getElementById("checkMark"),
+      centsRead: document.getElementById("centsRead"),
+      hzRead: document.getElementById("hzRead"),
+      hintMain: document.getElementById("hintMain"),
+      hintSub: document.getElementById("hintSub"),
+      arrow: document.getElementById("arrow"),
+      levelFill: document.getElementById("levelFill"),
+      startBtn: document.getElementById("startBtn"),
+      overlayStart: document.getElementById("overlayStart"),
+      startOverlay: document.getElementById("startOverlay"),
+      overlayTitle: document.getElementById("overlayTitle"),
+      overlayText: document.getElementById("overlayText"),
+      tuningBtn: document.getElementById("tuningBtn"),
+      a4Down: document.getElementById("a4Down"),
+      a4Up: document.getElementById("a4Up"),
+      a4Label: document.getElementById("a4Label"),
+      needle: document.getElementById("needle"),
+      errorBanner: document.getElementById("errorBanner"),
+      errorTitle: document.getElementById("errorTitle"),
+      errorText: document.getElementById("errorText"),
+      errorClose: document.getElementById("errorClose"),
+      helpPanel: document.getElementById("helpPanel"),
+      helpTitle: document.getElementById("helpTitle"),
+      helpList: document.getElementById("helpList"),
+      helpClose: document.getElementById("helpClose"),
+    };
+
+    const state = {
+      lang: localStorage.getItem(STORE.lang) || "en",
+      theme: localStorage.getItem(STORE.theme) || "dark",
+      tuning: localStorage.getItem(STORE.tuning) || "standard4",
+      a4: clampA4(Number(localStorage.getItem(STORE.a4) || 440)),
+      locked: null,
+      listening: false,
+      freq: 0,
+      cents: 0,
+      target: null,
+      inTuneLatched: false,
+      needleCents: 0,
+    };
+
+    let audioCtx = null;
+    let analyser = null;
+    let mediaStream = null;
+    let sourceNode = null;
+    let raf = 0;
+    let timeBuf = null;
+    let smoother = YIN.createSmoother();
+    let toneNodes = [];
+    let injectTimer = 0;
+    let injectFreq = 0;
+    let lastDetect = 0;
+
+    function clampA4(v) {
+      if (!isFinite(v)) return 440;
+      return Math.min(450, Math.max(430, Math.round(v)));
+    }
+
+    function t() { return I18N[state.lang]; }
+
+    function save() {
+      localStorage.setItem(STORE.lang, state.lang);
+      localStorage.setItem(STORE.theme, state.theme);
+      localStorage.setItem(STORE.tuning, state.tuning);
+      localStorage.setItem(STORE.a4, String(state.a4));
+    }
+
+    function applyLanguage() {
+      const dict = t();
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = state.lang === "he" ? "rtl" : "ltr";
+      document.title = dict.title;
+      els.title.textContent = dict.title;
+      els.langBtn.textContent = state.lang === "en" ? "עב" : "EN";
+      els.overlayTitle.textContent = dict.title;
+      els.overlayText.textContent = dict.overlayText;
+      els.helpTitle.textContent = dict.help;
+      els.helpClose.textContent = dict.close;
+      els.errorClose.textContent = dict.ok;
+      els.helpList.innerHTML = dict.helpItems.map((item) => "<li>" + item + "</li>").join("");
+      els.tuningBtn.textContent = dict.tunings[state.tuning];
+      updateStartLabels();
+      renderStrings();
+      renderIdleHint();
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute("data-theme", state.theme);
+      els.themeBtn.textContent = state.theme === "dark" ? "☀" : "☾";
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute("content", state.theme === "dark" ? "#000000" : "#ffffff");
+    }
+
+    function updateStartLabels() {
+      const label = state.listening ? t().stop : t().start;
+      els.startBtn.textContent = label;
+      els.overlayStart.textContent = t().start;
+      els.startBtn.classList.toggle("listening", state.listening);
+    }
+
+    function stringFreq(str) {
+      return YIN.midiToFreq(str.midi, state.a4);
+    }
+
+    function renderStrings() {
+      const strings = TUNINGS[state.tuning];
+      els.strings.innerHTML = "";
+      if (!strings.length) {
+        const btn = document.createElement("button");
+        btn.className = "string-btn";
+        btn.type = "button";
+        btn.textContent = t().chromatic;
+        els.strings.appendChild(btn);
+        return;
+      }
+      strings.forEach((str, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "string-btn";
+        btn.type = "button";
+        btn.dataset.index = String(idx);
+        btn.innerHTML = "<span>" + str.label + "</span><span class='st-state'></span>";
+        if (state.locked === idx) btn.classList.add("locked");
+        btn.addEventListener("click", () => onStringTap(idx));
+        els.strings.appendChild(btn);
+      });
+    }
+
+    function onStringTap(idx) {
+      if (state.locked === idx) state.locked = null;
+      else state.locked = idx;
+      renderStrings();
+      playReference(TUNINGS[state.tuning][idx]);
+    }
+
+    function nearestTarget(freq) {
+      if (state.tuning === "chromatic" || !TUNINGS[state.tuning].length) {
+        const midi = Math.round(YIN.freqToMidi(freq, state.a4));
+        const note = YIN.noteFromMidi(midi);
+        return { midi: midi, label: note.label, freq: YIN.midiToFreq(midi, state.a4), index: -1 };
+      }
+      const strings = TUNINGS[state.tuning];
+      if (state.locked != null && strings[state.locked]) {
+        const str = strings[state.locked];
+        return { midi: str.midi, label: str.label, freq: stringFreq(str), index: state.locked };
+      }
+      let best = null;
+      let bestAbs = Infinity;
+      strings.forEach((str, index) => {
+        const target = stringFreq(str);
+        const cents = Math.abs(YIN.centsOff(freq, target));
+        if (cents < bestAbs) {
+          bestAbs = cents;
+          best = { midi: str.midi, label: str.label, freq: target, index: index };
+        }
+      });
+      return best;
+    }
+
+    function setNeedle(cents) {
+      const clamped = Math.max(-50, Math.min(50, cents));
+      state.needleCents += (clamped - state.needleCents) * 0.28;
+      const deg = (state.needleCents / 50) * 80;
+      els.needle.style.transform = "rotate(" + deg + "deg)";
+    }
+
+    function colorClass(cents) {
+      const a = Math.abs(cents);
+      if (a <= 3) return "tune-green";
+      if (a <= 15) return "tune-yellow";
+      return "tune-red";
+    }
+
+    function renderIdleHint() {
+      els.hintMain.textContent = state.listening ? t().listening : t().pluck;
+      els.hintSub.textContent = "";
+      els.arrow.textContent = "";
+      els.hintMain.className = "";
+    }
+
+    function updateDisplay(freq, rms) {
+      els.levelFill.style.width = Math.max(0, Math.min(100, rms * 280)) + "%";
+      if (!freq) {
+        els.noteName.textContent = "—";
+        els.noteName.className = "";
+        els.checkMark.classList.remove("show");
+        els.centsRead.textContent = "0 ¢";
+        els.hzRead.textContent = "— Hz";
+        setNeedle(0);
+        if (rms > 0.02) {
+          els.hintMain.textContent = t().mute;
+          els.hintSub.textContent = t().pluck;
+        } else {
+          renderIdleHint();
+        }
+        els.arrow.textContent = "";
+        state.inTuneLatched = false;
+        markStrings(null, false);
+        return;
+      }
+
+      const target = nearestTarget(freq);
+      state.target = target;
+      const cents = YIN.centsOff(freq, target.freq);
+      state.cents = cents;
+      const detectedNote = YIN.noteFromMidi(YIN.freqToMidi(freq, state.a4));
+      els.noteName.textContent = target.label || detectedNote.label;
+      els.hzRead.textContent = freq.toFixed(1) + " Hz";
+      const centsRounded = Math.round(cents);
+      els.centsRead.textContent = (centsRounded > 0 ? "+" : "") + centsRounded + " ¢";
+      const cls = colorClass(cents);
+      els.noteName.className = cls;
+      els.centsRead.className = cls;
+      setNeedle(cents);
+
+      const octaveOff = Math.abs(Math.abs(cents) - 1200) < 80 || Math.abs(cents) > 700;
+      const inTune = Math.abs(cents) <= 3;
+      els.noteName.classList.toggle("in-tune-glow", inTune);
+      els.checkMark.classList.toggle("show", inTune);
+
+      if (octaveOff) {
+        els.arrow.textContent = "";
+        els.hintMain.textContent = t().octave;
+        els.hintSub.textContent = t().pluck;
+        els.hintMain.className = "tune-yellow";
+      } else if (inTune) {
+        els.arrow.textContent = "✓";
+        els.hintMain.textContent = t().inTune;
+        els.hintSub.textContent = target.label;
+        els.hintMain.className = "tune-green";
+        if (!state.inTuneLatched) {
+          state.inTuneLatched = true;
+          if (navigator.vibrate) navigator.vibrate(40);
+        }
+      } else {
+        state.inTuneLatched = false;
+        const far = Math.abs(cents) > 15;
+        if (cents < 0) {
+          els.arrow.textContent = "⬆";
+          els.hintMain.textContent = t().tighten;
+        } else {
+          els.arrow.textContent = "⬇";
+          els.hintMain.textContent = t().loosen;
+        }
+        els.hintSub.textContent = far ? t().lot : t().little;
+        els.hintMain.className = cls;
+      }
+      markStrings(target.index, inTune);
+    }
+
+    function markStrings(activeIndex, inTune) {
+      const buttons = els.strings.querySelectorAll(".string-btn");
+      buttons.forEach((btn, idx) => {
+        btn.classList.toggle("in-tune", inTune && idx === activeIndex);
+        const st = btn.querySelector(".st-state");
+        if (st) st.textContent = inTune && idx === activeIndex ? "✓" : "";
+      });
+    }
+
+    function processBuffer(buffer, sampleRate) {
+      const result = YIN.detectPitch(buffer, sampleRate, {
+        threshold: 0.12,
+        minFreq: 27,
+        maxFreq: 420,
+        minRms: 0.008,
+      });
+      const rms = result ? result.rms : 0;
+      let freq = 0;
+      if (result && result.frequency && result.probability >= 0.82) {
+        freq = result.frequency;
+      }
+      const smooth = smoother.push(freq);
+      state.freq = smooth;
+      updateDisplay(smooth, rms);
+    }
+
+    function loop(now) {
+      if (!state.listening) return;
+      raf = requestAnimationFrame(loop);
+      if (now - lastDetect < 40) return;
+      lastDetect = now;
+      if (injectFreq) {
+        const buf = synthBuffer(injectFreq, audioCtx ? audioCtx.sampleRate : 48000, 8192);
+        processBuffer(buf, audioCtx ? audioCtx.sampleRate : 48000);
+        return;
+      }
+      if (!analyser || !timeBuf) return;
+      analyser.getFloatTimeDomainData(timeBuf);
+      processBuffer(timeBuf, audioCtx.sampleRate);
+    }
+
+    function synthBuffer(freq, sampleRate, length) {
+      const out = new Float32Array(length);
+      for (let i = 0; i < length; i++) {
+        const t = i / sampleRate;
+        out[i] =
+          0.18 * Math.sin(2 * Math.PI * freq * t) +
+          0.42 * Math.sin(2 * Math.PI * freq * 2 * t) +
+          0.28 * Math.sin(2 * Math.PI * freq * 3 * t) +
+          0.16 * Math.sin(2 * Math.PI * freq * 4 * t);
+      }
+      return out;
+    }
+
+    async function ensureContext() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === "suspended") await audioCtx.resume();
+      return audioCtx;
+    }
+
+    async function startListening() {
+      hideError();
+      try {
+        await ensureContext();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showError(t().micMissing);
+          return;
+        }
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            channelCount: 1,
+          },
+          video: false,
+        });
+        sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 8192;
+        analyser.smoothingTimeConstant = 0;
+        sourceNode.connect(analyser);
+        timeBuf = new Float32Array(analyser.fftSize);
+        state.listening = true;
+        injectFreq = 0;
+        smoother.reset();
+        els.startOverlay.classList.remove("show");
+        updateStartLabels();
+        renderIdleHint();
+        lastDetect = 0;
+        raf = requestAnimationFrame(loop);
+      } catch (err) {
+        const name = err && err.name;
+        if (name === "NotAllowedError" || name === "PermissionDeniedError") showError(t().micDenied);
+        else if (name === "NotFoundError" || name === "DevicesNotFoundError") showError(t().micMissing);
+        else showError(t().micError);
+      }
+    }
+
+    function stopListening() {
+      state.listening = false;
+      injectFreq = 0;
+      if (raf) cancelAnimationFrame(raf);
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((tr) => tr.stop());
+        mediaStream = null;
+      }
+      if (sourceNode) {
+        try { sourceNode.disconnect(); } catch (e) {}
+        sourceNode = null;
+      }
+      analyser = null;
+      smoother.reset();
+      updateStartLabels();
+      updateDisplay(0, 0);
+    }
+
+    function showError(msg) {
+      els.errorTitle.textContent = state.lang === "he" ? "מיקרופון" : "Microphone";
+      els.errorText.textContent = msg;
+      els.errorBanner.classList.add("show");
+    }
+    function hideError() {
+      els.errorBanner.classList.remove("show");
+    }
+
+    async function playReference(str) {
+      if (!str) return;
+      try {
+        await ensureContext();
+        stopTone();
+        const freq = stringFreq(str);
+        const now = audioCtx.currentTime;
+        const master = audioCtx.createGain();
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.exponentialRampToValueAtTime(0.22, now + 0.03);
+        master.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+        master.connect(audioCtx.destination);
+        const harmonics = [1, 0.45, 0.28, 0.16];
+        harmonics.forEach((amp, i) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq * (i + 1);
+          g.gain.value = amp;
+          osc.connect(g);
+          g.connect(master);
+          osc.start(now);
+          osc.stop(now + 1.65);
+          toneNodes.push(osc);
+        });
+        toneNodes.push(master);
+      } catch (e) {}
+    }
+
+    function stopTone() {
+      toneNodes.forEach((n) => {
+        try { n.stop && n.stop(); } catch (e) {}
+        try { n.disconnect(); } catch (e) {}
+      });
+      toneNodes = [];
+    }
+
+    function cycleTuning() {
+      const i = TUNING_ORDER.indexOf(state.tuning);
+      state.tuning = TUNING_ORDER[(i + 1) % TUNING_ORDER.length];
+      state.locked = null;
+      save();
+      els.tuningBtn.textContent = t().tunings[state.tuning];
+      renderStrings();
+    }
+
+    function changeA4(delta) {
+      state.a4 = clampA4(state.a4 + delta);
+      save();
+      els.a4Label.textContent = t().a4 + " " + state.a4;
+    }
+
+    async function startDemo(freq) {
+      await ensureContext();
+      state.listening = true;
+      injectFreq = freq;
+      els.startOverlay.classList.remove("show");
+      updateStartLabels();
+      smoother.reset();
+      lastDetect = 0;
+      raf = requestAnimationFrame(loop);
+    }
+
+    els.startBtn.addEventListener("click", () => {
+      if (state.listening) stopListening();
+      else startListening();
+    });
+    els.overlayStart.addEventListener("click", startListening);
+    els.langBtn.addEventListener("click", () => {
+      state.lang = state.lang === "en" ? "he" : "en";
+      save();
+      applyLanguage();
+      els.a4Label.textContent = t().a4 + " " + state.a4;
+    });
+    els.themeBtn.addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      save();
+      applyTheme();
+    });
+    els.helpBtn.addEventListener("click", () => els.helpPanel.classList.add("show"));
+    els.helpClose.addEventListener("click", () => els.helpPanel.classList.remove("show"));
+    els.errorClose.addEventListener("click", hideError);
+    els.tuningBtn.addEventListener("click", cycleTuning);
+    els.a4Down.addEventListener("click", () => changeA4(-1));
+    els.a4Up.addEventListener("click", () => changeA4(1));
+
+    applyTheme();
+    applyLanguage();
+    els.a4Label.textContent = t().a4 + " " + state.a4;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get("lang") === "he" || params.get("lang") === "en") {
+      state.lang = params.get("lang");
+      applyLanguage();
+      els.a4Label.textContent = t().a4 + " " + state.a4;
+    }
+    if (params.get("theme") === "light" || params.get("theme") === "dark") {
+      state.theme = params.get("theme");
+      applyTheme();
+    }
+    const demo = params.get("demo");
+    if (demo === "in" || demo === "out") {
+      const e1 = YIN.midiToFreq(28, state.a4);
+      const freq = demo === "in" ? e1 : e1 * Math.pow(2, 22 / 1200);
+      startDemo(freq);
+    }
+
+    window.BassTuner = {
+      startDemo,
+      stopListening,
+      getState: () => ({ ...state }),
+      detectPitch: YIN.detectPitch,
+    };
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  })();
+  </script>
+</body>
+</html>
